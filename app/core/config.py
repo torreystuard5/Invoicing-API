@@ -1,18 +1,19 @@
-from pydantic import BaseSettings, Field
+from __future__ import annotations
+
+from pydantic_settings import BaseSettings
+from pydantic import AnyUrl
 
 
 class Settings(BaseSettings):
-    project_name: str = "Invoicing API"
-    api_v1_prefix: str = "/v1"
+    # Environment
+    app_env: str = "development"
 
-    # SQLite for dev; Postgres can be added later
-    database_url: str = Field(
-        default="sqlite:///./dev.db",
-        description="SQLite for dev; Postgres can be added later",
-    )
+    # Database
+    database_url: AnyUrl = "sqlite:///dev.db"
 
     class Config:
         env_file = ".env"
+        env_file_encoding = "utf-8"
 
 
 settings = Settings()
