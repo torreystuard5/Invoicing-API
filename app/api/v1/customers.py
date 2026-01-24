@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, Query, HTTPException, status
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from core.db import get_session
-from api.v1.deps import get_account_id_from_api_key
+from app.core.db import get_session
+from app.api.v1.deps import get_account_id_from_api_key
 
-from models.customer import Customer
+from app.models.customer import Customer
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
