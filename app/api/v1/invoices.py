@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response
 from sqlmodel import Session, select
 
 from app.core.db import get_session
@@ -77,14 +78,15 @@ def update_invoice(
 @router.delete(
     "/{invoice_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
 )
 def delete_invoice(
     invoice_id: int,
     session: Session = Depends(get_session),
-) -> None:
+) -> Response:
     invoice = session.get(Invoice, invoice_id)
-    if not invoice:
-        return
-    session.delete(invoice)
-    session.commit()
-    return
+    if invoice:
+        session.delete(invoice)
+        session.commit()
+    # Always return an empty 204 response (no body)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
