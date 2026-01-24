@@ -1,19 +1,19 @@
 from __future__ import annotations
 
-from pydantic_settings import BaseSettings
-from pydantic import AnyUrl
+import os
+from typing import Optional
+from urllib.parse import urlparse
 
 
-class Settings(BaseSettings):
-    # Environment
-    app_env: str = "development"
+class Settings:
+    def __init__(self) -> None:
+        # Environment
+        self.app_env: str = os.getenv("APP_ENV", "development")
 
-    # Database
-    database_url: AnyUrl = "sqlite:///dev.db"
-
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
+        # Database
+        # Render will set DATABASE_URL if you later add a managed DB.
+        default_db = "sqlite:///dev.db"
+        self.database_url: str = os.getenv("DATABASE_URL", default_db)
 
 
 settings = Settings()
