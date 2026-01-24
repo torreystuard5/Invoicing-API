@@ -1,36 +1,16 @@
 from __future__ import annotations
 
-from fastapi import Depends, Header, HTTPException, status
-from sqlmodel import Session, select
+from fastapi import Depends
 
-from app.core.db import get_session
-from app.core.security import hash_api_key
-from app.models.api_key import ApiKey
+from app.core.security import get_account_id_from_api_key
 
 
-def get_account_id_from_api_key(
-    x_api_key: str = Header(alias="X-API-Key"),
-    session: Session = Depends(get_session),
+# Re-export the auth dependency so routers can depend on it from here.
+# Example usage in routers:
+#   account_id: int = Depends(get_account_id_from_api_key)
+#
+# This keeps a consistent import path across the app.
+def get_current_account_id(
+    account_id: int = Depends(get_account_id_from_api_key),
 ) -> int:
-    if not x_api_key:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "MISSING_API_KEY", "message": "X-API-Key header required"},
-        )
-
-    key_hash = hash_api_key(x_api_key)
-
-    api_key = session.exec(
-        select(ApiKey).where(
-            ApiKey.key_hash == key_hash,
-            ApiKey.revoked_at.is_(None),
-        )
-    ).first()
-
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "INVALID_API_KEY", "message": "Invalid or revoked API key"},
-        )
-
-    return api_key.account_id
+    return account_id
