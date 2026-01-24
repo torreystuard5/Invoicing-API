@@ -1,98 +1,78 @@
 from __future__ import annotations
 
-from datetime import datetime
-from decimal import Decimal
 from typing import List
 
-import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
 
 from app.core.db import get_session
-from app.core.security import get_account_id_from_api_key
-from app.models.invoice import (
-    Invoice,
-    InvoiceCreate,
-    InvoiceUpdate,
-    InvoicePublic,
-)
-from app.models.invoice_item import InvoiceItem
-from app.models.payment import Payment
+from app.models.invoice import Invoice, InvoiceCreate, InvoiceRead, InvoiceUpdate
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
 
 @router.post(
     "",
-    response_model=InvoicePublic,
+    response_model=InvoiceRead,
     status_code=status.HTTP_201_CREATED,
 )
 def create_invoice(
     invoice_in: InvoiceCreate,
     session: Session = Depends(get_session),
-    account_id: int = Depends(get_account_id_from_api_key),
-) -> InvoicePublic:
-    if invoice_in.account_id != account_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Cannot create invoice for another account",
-        )
-
+) -> Invoice:
     invoice = Invoice.from_orm(invoice_in)
     session.add(invoice)
     session.commit()
     session.refresh(invoice)
-    return InvoicePublic.from_orm(invoice)
+    return invoice
 
 
-@router.get("", response_model=List[InvoicePublic])
+@router.get(
+    "",
+    response_model=List[InvoiceRead],
+)
 def list_invoices(
     session: Session = Depends(get_session),
-    account_id: int = Depends(get_account_id_from_api_key),
-) -> List[InvoicePublic]:
-    statement = select(Invoice).where(Invoice.account_id == account_id)
-    invoices = session.exec(statement).all()
-    return [InvoicePublic.from_orm(inv) for inv in invoices]
+) -> List[Invoice]:
+    invoices = session.exec(select(Invoice)).all()
+    return invoices
 
 
-@router.get("/{invoice_id}", response_model=InvoicePublic)
+@router.get(
+    "/{invoice_id}",
+    response_model=InvoiceRead,
+)
 def get_invoice(
     invoice_id: int,
     session: Session = Depends(get_session),
-    account_id: int = Depends(get_account_id_from_api_key),
-) -> InvoicePublic:
+) -> Invoice:
     invoice = session.get(Invoice, invoice_id)
-    if not invoice or invoice.account_id != account_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invoice not found",
-        )
-    return InvoicePublic.from_orm(invoice)
+    if not invoice:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    return invoice
 
 
-@router.patch("/{invoice_id}", response_model=InvoicePublic)
+@router.patch(
+    "/{invoice_id}",
+    response_model=InvoiceRead,
+)
 def update_invoice(
     invoice_id: int,
     invoice_in: InvoiceUpdate,
     session: Session = Depends(get_session),
-    account_id: int = Depends(get_account_id_from_api_key),
-) -> InvoicePublic:
+) -> Invoice:
     invoice = session.get(Invoice, invoice_id)
-    if not invoice or invoice.account_id != account_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invoice not found",
-        )
+    if not invoice:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
 
-    data = invoice_in.dict(exclude_unset=True)
-    for key, value in data.items():
+    invoice_data = invoice_in.dict(exclude_unset=True)
+    for key, value in invoice_data.items():
         setattr(invoice, key, value)
-    invoice.updated_at = datetime.utcnow()
 
     session.add(invoice)
     session.commit()
     session.refresh(invoice)
-    return InvoicePublic.from_orm(invoice)
+    return invoice
 
 
 @router.delete(
@@ -102,45 +82,13 @@ def update_invoice(
 def delete_invoice(
     invoice_id: int,
     session: Session = Depends(get_session),
-    account_id: int = Depends(get_account_id_from_api_key),
 ) -> None:
     invoice = session.get(Invoice, invoice_id)
-    if not invoice or invoice.account_id != account_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invoice not found",
-        )
+    if not invoice:
+        # 204 must not have a body; just return if it's already gone
+        return
+
     session.delete(invoice)
     session.commit()
-    return None
-
-
-@router.post(
-    "/{invoice_id}/publish",
-    response_model=InvoicePublic,
-)
-def publish_invoice(
-    invoice_id: int,
-    session: Session = Depends(get_session),
-    account_id: int = Depends(get_account_id_from_api_key),
-) -> InvoicePublic:
-    """
-    Generate (or reuse) a public token for this invoice so you can share
-    /public/invoices/{token} with your customer without auth.
-    """
-    invoice = session.get(Invoice, invoice_id)
-    if not invoice or invoice.account_id != account_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invoice not found",
-        )
-
-    if not invoice.public_token:
-        # 32-byte URL-safe token: long enough to be unguessable
-        invoice.public_token = secrets.token_urlsafe(32)
-        invoice.updated_at = datetime.utcnow()
-        session.add(invoice)
-        session.commit()
-        session.refresh(invoice)
-
-    return InvoicePublic.from_orm(invoice)
+    # Explicit None to make it clear there's no response body
+    return
