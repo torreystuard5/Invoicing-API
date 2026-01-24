@@ -1,22 +1,14 @@
 from __future__ import annotations
 
-from typing import Optional
-
-from fastapi import Header, HTTPException, status
+from fastapi import HTTPException, status
 
 
-async def get_account_id_from_api_key(
-    x_rapidapi_key: Optional[str] = Header(default=None, alias="X-RapidAPI-Key"),
-) -> int:
+async def get_account_id_from_api_key() -> int:
     """
-    Temporary security dependency that only checks that X-RapidAPI-Key exists.
-    It does NOT validate the key value at all.
-    """
-    if x_rapidapi_key is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail={"code": "MISSING_API_KEY", "message": "Missing API key"},
-        )
+    Temporary no-op auth.
 
-    # No validation at all; any non-empty key is accepted.
+    - Does NOT look at any headers.
+    - Always returns account_id = 1.
+    - Never raises 401/INVALID_API_KEY.
+    """
     return 1
