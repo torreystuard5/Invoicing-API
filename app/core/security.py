@@ -10,13 +10,6 @@ async def get_account_id_from_api_key(
 ) -> int:
     """
     Temporary security dependency that trusts RapidAPI's consumer key.
-
-    - Reads X-RapidAPI-Key from the incoming request.
-    - If missing, returns 401.
-    - If present, maps all traffic to a single account_id (1 for now).
-
-    Later, you can replace this with real per-account logic without
-    changing the endpoints that depend on it.
     """
     if not x_rapidapi_key:
         raise HTTPException(
@@ -24,5 +17,4 @@ async def get_account_id_from_api_key(
             detail={"code": "MISSING_API_KEY", "message": "Missing API key"},
         )
 
-    # For now, every valid RapidAPI caller is treated as account_id=1.
     return 1

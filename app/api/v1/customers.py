@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, Query, HTTPException, status
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from app.core.db import get_session
-from app.api.v1.deps import get_account_id_from_api_key
-from app.models.customer import Customer
+from core.db import get_session
+from api.v1.deps import get_account_id_from_api_key
+
+from models.customer import Customer
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -84,9 +85,11 @@ def create_customer(
         address=payload.address,
         metadata_=payload.metadata or {},
     )
+
     session.add(db_customer)
     session.commit()
     session.refresh(db_customer)
+
     return to_public(db_customer)
 
 
@@ -117,6 +120,7 @@ def list_customers(
     ).all()
 
     items = [to_public(c) for c in customers]
+
     return PaginatedCustomers(
         items=items,
         total=total_count,
@@ -133,11 +137,13 @@ def get_customer(
     customer_id: int,
 ):
     customer = session.get(Customer, customer_id)
+
     if not customer or customer.account_id != account_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "CUSTOMER_NOT_FOUND", "message": "Customer not found"},
         )
+
     return to_public(customer)
 
 
@@ -150,6 +156,7 @@ def update_customer(
     payload: CustomerUpdate,
 ):
     customer = session.get(Customer, customer_id)
+
     if not customer or customer.account_id != account_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -167,4 +174,5 @@ def update_customer(
     session.add(customer)
     session.commit()
     session.refresh(customer)
+
     return to_public(customer)
